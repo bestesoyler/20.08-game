@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>20:08</title>
+<meta name="claude:search" content="20:08 is a top-down pixel-art time-loop thriller game playable in the browser, in Turkish and English. The player relives the same eight minutes in a small apartment, talks to characters, collects and combines items, and uses what they remember across loops to break the cycle. It is a point-and-click adventure in the spirit of time-loop mystery games, with four endings.">
+
+<style>
+:root{--bg:#0a0810;--fg:#ece6da;--acc:#5ee6e0;--red:#e0485a;--panel:#15121e;--line:#342c48;--dim:#8a8299}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:"Courier New",ui-monospace,Menlo,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+#stage{position:relative;box-shadow:0 0 0 2px var(--line),0 20px 60px rgba(0,0,0,.6)}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;cursor:pointer}
+#hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;padding:8px 10px;pointer-events:none}
+#clockBox{background:rgba(10,8,16,.78);border:1px solid var(--line);padding:4px 10px;border-radius:3px}
+#clock{font-size:22px;font-weight:bold;letter-spacing:2px;color:var(--acc)}
+#clock.late{color:var(--red);animation:pulse .6s infinite alternate}
+#clock.calm{color:#9fe8a6}
+#loopN{font-size:11px;color:var(--dim);letter-spacing:3px}
+@keyframes pulse{to{opacity:.55}}
+#btns{display:flex;gap:6px;pointer-events:auto}
+.hb{background:rgba(10,8,16,.8);color:var(--fg);border:1px solid var(--line);font:inherit;font-size:12px;padding:5px 8px;cursor:pointer;border-radius:3px}
+.hb:hover{border-color:var(--acc)}
+.hb.on{background:var(--acc);color:#111}
+.hb.flash{animation:mflash 1s 3}
+@keyframes mflash{50%{background:var(--acc);color:#111}}
+#bar{display:flex;gap:6px;align-items:center;min-height:52px}
+.slot{width:46px;height:46px;border:1px solid var(--line);background:var(--panel);display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:3px;position:relative}
+.slot img{width:32px;height:32px;image-rendering:pixelated}
+.slot.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.slot.empty{opacity:.35;cursor:default}
+#invLabel{font-size:12px;color:var(--dim);min-width:180px;padding-left:6px}
+#dlg{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(14,11,22,.95);border:1px solid var(--line);border-left:3px solid var(--acc);padding:12px 14px;font-size:15px;line-height:1.45}
+#dlgName{color:var(--acc);font-weight:bold;margin-bottom:4px;letter-spacing:1px}
+#dlgText{white-space:pre-wrap}
+#dlgCh{display:flex;flex-direction:column;gap:3px;margin-top:8px}
+#dlgCh button{text-align:left;background:none;border:none;color:#d8cfa0;font:inherit;font-size:14px;cursor:pointer;padding:3px 4px}
+#dlgCh button:hover,#dlgCh button:focus{color:#fff;background:rgba(94,230,224,.12);outline:none}
+.hidden{display:none!important}
+#toasts{position:absolute;top:58px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none;width:90%}
+.toast{background:rgba(10,8,16,.88);border:1px solid var(--line);padding:6px 12px;font-size:13px;text-align:center;transition:opacity .5s;max-width:100%}
+.toast.out{opacity:0}
+#tip{position:absolute;pointer-events:none;background:rgba(10,8,16,.9);border:1px solid var(--line);font-size:12px;padding:2px 6px;white-space:nowrap;transform:translate(-50%,-130%)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:bold;color:#111;letter-spacing:6px}
+#flash.go{animation:fl 1.8s ease-out}
+#flash.cyan{background:#bff7f3}
+@keyframes fl{0%{opacity:0}12%{opacity:1}55%{opacity:1}100%{opacity:0}}
+#ov{position:fixed;inset:0;background:rgba(6,4,12,.86);display:flex;align-items:center;justify-content:center;z-index:10}
+.panel{background:var(--panel);border:1px solid var(--line);padding:22px 26px;max-width:640px;width:92%;max-height:88vh;overflow:auto;line-height:1.5}
+.panel h2{margin:0 0 10px;color:var(--acc);letter-spacing:3px}
+.panel p{margin:8px 0}
+.panel button{background:var(--bg);color:var(--fg);border:1px solid var(--line);font:inherit;padding:8px 14px;cursor:pointer;margin:6px 6px 0 0;border-radius:3px}
+.panel button:hover{border-color:var(--acc)}
+.panel button.pri{background:var(--acc);color:#111;border-color:var(--acc);font-weight:bold}
+.small{font-size:12px;color:var(--dim)}
+.title{text-align:center}
+.title h1{font-size:88px;margin:0;letter-spacing:8px;color:var(--fg);text-shadow:3px 0 var(--red),-3px 0 var(--acc);animation:glitch 3s infinite}
+@keyframes glitch{0%,92%,100%{text-shadow:3px 0 var(--red),-3px 0 var(--acc);transform:none}94%{text-shadow:-6px 0 var(--red),6px 0 var(--acc);transform:skewX(-6deg)}96%{text-shadow:5px 2px var(--red),-5px -2px var(--acc)}}
+.sub{color:var(--dim);letter-spacing:3px;margin-top:4px}
+.lang{margin:14px 0 4px}
+.lang button.on{background:var(--acc);color:#111}
+.how{font-size:12px;color:var(--dim);margin-top:16px;text-align:left;border-top:1px solid var(--line);padding-top:10px}
+.facts li{margin:6px 0}
+.facts li.new{color:var(--acc)}
+.hint{border:1px dashed var(--line);padding:8px 10px;margin-top:12px;color:#d8cfa0}
+.laptop{background:#0c1a1f;border-color:#2a5560;font-family:inherit}
+.lt-head{color:#7fe0d0;letter-spacing:3px;border-bottom:1px solid #2a5560;padding-bottom:6px;margin-bottom:8px}
+.laptop input{background:#06100f;border:1px solid #2a5560;color:#7fe0d0;font:inherit;font-size:20px;padding:6px 10px;letter-spacing:4px;width:220px}
+.notes{white-space:pre-wrap;color:#bfeee6}
+.err{color:var(--red);min-height:1.2em}
+.keypad{text-align:center}
+.kdisp{font-size:40px;letter-spacing:14px;color:var(--acc);background:#06100f;border:1px solid #2a5560;padding:6px 0;margin:10px auto;width:240px;min-height:60px}
+.kgrid{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center}
+.kgrid button{margin:0;font-size:20px;padding:12px 0}
+.end{text-align:center}
+.end h2{font-size:42px}
+.end p{font-size:16px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div id="clockBox"><div id="clock">20:00:00</div><div id="loopN">DÖNGÜ 1</div></div>
+      <div id="btns">
+        <button class="hb" id="bMem">Hafıza (M)</button>
+        <button class="hb" id="bFast">» (F)</button>
+        <button class="hb" id="bLang">EN</button>
+        <button class="hb" id="bSnd">♪</button>
+      </div>
+    </div>
+    <div id="toasts"></div>
+    <div id="tip" class="hidden"></div>
+    <div id="dlg" class="hidden"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgCh"></div></div>
+  </div>
+  <div id="bar"><div id="inv" style="display:flex;gap:6px"></div><div id="invLabel"></div></div>
+</div>
+<div id="flash"></div>
+<div id="ov" class="hidden"></div>
+
+<script>
+(()=>{
+'use strict';
+/* ================= BASICS ================= */
+const W=20,H=13,TS=16,VW=W*TS,VH=H*TS,GPR=2.5; // game seconds per real second
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),ctx=cv.getContext('2d');cv.width=VW;cv.height=VH;
+const lc=document.createElement('canvas');lc.width=VW;lc.height=VH;const lx=lc.getContext('2d');
+let LANG='tr';
+const T=(tr,en)=>({tr,en});
+const L=o=>o==null?'':(typeof o==='string'?o:(o[LANG]!=null?o[LANG]:o.tr));
+
+const UI={
+ cont:T("Devam ▸","Continue ▸"),leave:T("Vazgeç","Never mind"),loop:T("DÖNGÜ","LOOP"),
+ mem:T("Hafıza (M)","Memory (M)"),close:T("Kapat","Close"),
+ took:T("Aldın: ","Got: "),useless:T("Bu işe yaramaz.","That won't work."),
+ cantReach:T("Oraya ulaşamıyorum.","I can't reach that."),
+ start:T("Başla","Start"),resume:T("Döngüye dön","Return to the loop"),newGame:T("Yeni oyun","New game"),
+ sub:T("BİR ZAMAN DÖNGÜSÜ GERİLİMİ","A TIME-LOOP THRILLER"),
+ how:T("Tıkla: yürü / etkileşim • Bir eşyaya tıkla, sonra hedefe tıkla: kullan • Seçili eşyaya tekrar tıkla: incele / kullan • WASD/oklar: yürü • E: etkileşim • M: hafıza • F: zamanı hızlandır • Esc: iptal\n\nHer şey 20:08'de sıfırlanır. Eşyalar sıfırlanır, ama öğrendiklerin hafızanda kalır.",
+   "Click: walk / interact • Click an item, then a target: use • Click the selected item again: inspect / use • WASD/arrows: walk • E: interact • M: memory • F: fast-forward time • Esc: cancel\n\nEverything resets at 8:08 PM. Items reset, but what you learn stays in your memory."),
+ memTitle:T("HAFIZA","MEMORY"),memEmpty:T("Henüz hiçbir şey bilmiyorsun.","You don't know anything yet."),
+ hint:T("Sıradaki adım: ","Next step: "),endings:T("Bulunan sonlar","Endings found"),
+ using:T("Kullan: ","Use: "),on:T(" → "," → "),
+ memNew:T("Hafıza güncellendi (M)","Memory updated (M)"),
+ confirmNew:T("Tüm hafıza silinecek. Emin misin?","All memory will be erased. Are you sure?"),yes:T("Evet","Yes"),no:T("Hayır","No"),
+ credit:T("Bir Deniz Söyler oyunu","A game by Deniz Söyler"),
+};
+const N={selin:T("Nehir","Nehir"),agent:T("Vural","Vural"),arda:T("Beste (sen)","Beste (you)")};
+
+/* ================= SAVE / MEMORY ================= */
+const SAVE_KEY='game2008_v1';
+let mem={loops:0,f:{},endings:{},seen:{}};
+function load(){try{const s=localStorage.getItem(SAVE_KEY);if(s){const d=JSON.parse(s);mem.loops=d.loops||0;mem.f=d.f||{};mem.endings=d.endings||{};mem.seen=d.seen||{};if(d.lang)LANG=d.lang;}}catch(e){}}
+function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({loops:mem.loops,f:mem.f,endings:mem.endings,seen:mem.seen,lang:LANG}))}catch(e){}}
+const K=k=>!!mem.f[k];
+function know(k){if(!mem.f[k]){mem.f[k]=1;save();toast(UI.memNew,2200);const b=$('#bMem');b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash');}}
+
+const FACTS=[
+ ['loop',T("Saat 20:08'de her şey sıfırlanıyor ve 20:00'a dönüyorum. Yalnızca ben hatırlıyorum.","At 8:08 PM everything resets to 8:00. Only I remember.")],
+ ['bell',T("20:05'te kapı çalıyor: Kronos Güvenlik'ten Vural. Açmazsam 20:06'da kapıyı kırıyor.","At 8:05 the doorbell rings: Vural from Kronos Security. If I don't open, he breaks in at 8:06.")],
+ ['kronos',T("Nehir, Kronos Laboratuvarları'nda fizikçi. Kronos yarın 'Proje SİS'i tanıtacak.","Nehir is a physicist at Kronos Labs. Kronos unveils 'Project MIST' tomorrow.")],
+ ['core',T("Yatak odası dolabında uğuldayan metal bir küre var: Kronos Çekirdeği. Ekranı 20:08'e geri sayıyor.","A humming metal sphere sits in the bedroom wardrobe: the Kronos Core. Its display counts down to 8:08.")],
+ ['key',T("Dolabın anahtarı mutfak çekmecesinde.","The wardrobe key is in the kitchen drawer.")],
+ ['story',T("Nehir çekirdeği Kronos'tan çaldı. SİS, olayları geri sarıp silen bir silah.","Nehir stole the core from Kronos. MIST is a weapon that rewinds and erases events.")],
+ ['anchor',T("Ben döngünün çapasıyım. Nehir beni seçti.","I am the anchor of the loop. Nehir chose me.")],
+ ['codehint',T("Çekirdeği durdurmak için 4 haneli bir kod gerek: yarısı Nehir'in laptopunda, yarısı güvenlik şefinin kartında.","Stopping the core takes a 4-digit code: half on Nehir's laptop, half on the security chief's ID card.")],
+ ['pass',T("Laptop şifresi: ATLAS","Laptop password: ATLAS")],
+ ['code1',T("Kodun ilk yarısı: 71","First half of the code: 71")],
+ ['tea',T("Vural bir fincan çayı geri çevirmiyor.","Vural doesn't refuse a cup of tea.")],
+ ['code2',T("Kodun ikinci yarısı (Vural'ın kartı): 38","Second half of the code (Vural's card): 38")],
+ ['truth',T("Vural'ın telefonu: ‘Tanık bırakma.’ Bu telefon bir kanıt.","Vural's phone: ‘Leave no witnesses.’ That phone is evidence.")],
+];
+function nextHint(){
+ if(!K('loop'))return T("Evi keşfet, Nehir'le konuş. Saati izle.","Explore the flat, talk to Nehir. Watch the clock.");
+ if(!K('core'))return T("Yatak odasındaki dolaptan bir uğultu geliyor. Anahtar evde bir yerde olmalı.","Something hums inside the bedroom wardrobe. The key must be somewhere in the flat.");
+ if(!K('story'))return T("Nehir sana inanmıyor. Ona henüz olmamış bir şeyi önceden söyle.","Nehir doesn't believe you. Tell her something before it happens.");
+ if(!K('code1'))return T("Nehir'in laptopundaki notları oku.","Read the notes on Nehir's laptop.");
+ if(!K('code2'))return T("Vural'ın kimlik kartına bakmanın bir yolunu bul. Belki onu uyutabilirsin…","Find a way to see Vural's ID card. Maybe you could put him to sleep…");
+ if(!K('truth'))return T("Vural uyurken telefonuna bir bak.","While Vural sleeps, check his phone.");
+ return T("Hepsini tek bir döngüde yap: Vural'ı uyut, telefonunu al, çekirdeği koduyla sabitle ve 20:08'i bekle.","Do it all in a single loop: put Vural to sleep, take his phone, stabilize the core with the code, and wait for 8:08.");
+}
+const ENDS={
+ surrender:{t:T("TESLİM","SURRENDER"),x:T("Vural çekirdeği alıp sessizce gidiyor. Döngü sona eriyor.\n\nBir ay sonra, ekranda Proje SİS'in tanıtımını izliyorsunuz. Nehir tek kelime etmiyor. Bazı şeyler geri alınamaz.","Vural takes the core and leaves without a word. The loop ends.\n\nA month later you watch Project MIST being unveiled on TV. Nehir doesn't say a thing. Some things can't be undone.")},
+ caught:{t:T("YAKALANDI","CAUGHT"),x:T("Çekirdek susuyor; döngü kırıldı. Ama Vural hâlâ ayakta.\n\nÇekirdeği alıyor — Nehir'i de. Saat 20:09. İlk kez, ikinci bir şansın yok.","The core falls silent; the loop is broken. But Vural is still standing.\n\nHe takes the core — and Nehir. 8:09 PM. For the first time, there is no second chance.")},
+ escape:{t:T("KAÇIŞ","ESCAPE"),x:T("Vural uyurken Nehir'le arka merdivenden kaçıyorsunuz. Çekirdek sizde, ama elinizde hiçbir kanıt yok.\n\nKronos peşinizi bırakmayacak. Döngü bitti; kaçış yeni başlıyor.","While Vural sleeps, you and Nehir slip down the back stairs. You have the core, but no proof.\n\nKronos won't stop hunting you. The loop is over; the running has just begun.")},
+ dawn:{t:T("ŞAFAK","DAWN"),x:T("Sabahın ilk ışıklarında çekirdek ve Vural'ın telefonundaki mesajlar bir gazetecinin masasında. Proje SİS iptal ediliyor.\n\nNehir elini tutuyor: ‘Hatırladığın için teşekkür ederim.’ Buzdolabında doğum günü pastan seni bekliyor.\n\nSaat 20:08'i çoktan geçti.","At first light, the core and the messages on Vural's phone land on a journalist's desk. Project MIST is cancelled.\n\nNehir takes your hand: ‘Thank you for remembering.’ Your birthday cake is waiting in the fridge.\n\nIt is long past 8:08.")},
+};
+
+/* ================= MAP ================= */
+const MAP=[
+"####################",
+"#.......#,,,,#,,,,,#",
+"#.......#,,,,#,,,,,#",
+"#.......#,,,,#,,,,,#",
+"#.......#,,,,#,,,,,#",
+"####.#####.####..###",
+"#..................#",
+"#.............#....#",
+"#.............#....#",
+"#.............#....#",
+"#.............#....#",
+"#.............#....#",
+"################D###"];
+const isWallT=(x,y)=>x<0||y<0||x>=W||y>=H||MAP[y][x]==='#'||MAP[y][x]==='D';
+
+const OBJS=[
+ {id:'bed',x:1,y:1,w:2,h:3,n:T("Yatak","Bed")},
+ {id:'nightstand',x:3,y:1,w:1,h:1,n:T("Komodin","Nightstand")},
+ {id:'closet',x:6,y:1,w:2,h:1,up:1,n:T("Elbise dolabı","Wardrobe")},
+ {id:'tub',x:9,y:1,w:1,h:2,n:T("Küvet","Bathtub")},
+ {id:'cabinet',x:11,y:1,w:1,h:1,up:1,n:T("Ecza dolabı","Medicine cabinet")},
+ {id:'toilet',x:12,y:1,w:1,h:1,n:T("Klozet","Toilet")},
+ {id:'cupboard',x:14,y:1,w:1,h:1,up:1,n:T("Mutfak dolabı","Cupboard")},
+ {id:'kettle',x:15,y:1,w:1,h:1,up:1,n:T("Su ısıtıcısı","Kettle")},
+ {id:'stove',x:16,y:1,w:1,h:1,up:1,n:T("Ocak","Stove")},
+ {id:'drawer',x:17,y:1,w:1,h:1,up:1,n:T("Çekmece","Drawer")},
+ {id:'fridge',x:18,y:1,w:1,h:2,up:1,n:T("Buzdolabı","Fridge")},
+ {id:'table',x:14,y:3,w:2,h:1,n:T("Yemek masası","Dining table")},
+ {id:'painting',x:2,y:5,w:1,h:1,n:T("Tablo","Painting")},
+ {id:'clock',x:7,y:5,w:1,h:1,n:T("Duvar saati","Wall clock")},
+ {id:'tv',x:3,y:7,w:3,h:1,n:T("Televizyon","Television")},
+ {id:'shelf',x:1,y:8,w:1,h:3,n:T("Kitaplık","Bookshelf")},
+ {id:'ctable',x:4,y:9,w:2,h:1,n:T("Sehpa","Coffee table")},
+ {id:'sofa',x:3,y:11,w:4,h:1,n:T("Kanepe","Sofa")},
+ {id:'desk',x:12,y:7,w:2,h:1,n:T("Nehir'in laptopu","Nehir's laptop")},
+ {id:'plant',x:13,y:11,w:1,h:1,n:T("Saksı","Plant")},
+ {id:'coat',x:18,y:8,w:1,h:1,n:T("Portmanto","Coat rack")},
+ {id:'shoe',x:15,y:11,w:1,h:1,n:T("Fotoğraf","Photo")},
+ {id:'door',x:16,y:12,w:1,h:1,n:T("Dış kapı","Front door")},
+];
+const block=[];for(let y=0;y<H;y++){block.push([]);for(let x=0;x<W;x++)block[y].push(isWallT(x,y));}
+for(const o of OBJS)for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++)block[y][x]=true;
+const walkable=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&!block[y][x];
+
+function bfs(sx,sy,isGoal){
+ const key=(x,y)=>y*W+x,prev=new Map(),q=[[sx,sy]];prev.set(key(sx,sy),-1);
+ while(q.length){const [x,y]=q.shift();
+  if(isGoal(x,y)){const path=[];let k=key(x,y);while(k!==key(sx,sy)){path.unshift([k%W,(k/W)|0]);k=prev.get(k);}return path;}
+  for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){const nx=x+dx,ny=y+dy,nk=key(nx,ny);if(!walkable(nx,ny)||prev.has(nk))continue;prev.set(nk,key(x,y));q.push([nx,ny]);}}
+ return null;}
+
+/* ================= SPRITES ================= */
+const PAL={
+ p:{h:'#1a1218',s:'#e2b58c',e:'#1a1010',b:'#3d72b8',B:'#2a5390',p:'#2d2d3a',k:'#141414'},
+ s:{h:'#7a3e1d',s:'#ecc39c',e:'#1a1010',d:'#a8344c',D:'#852640',k:'#2a1a1a'},
+ a:{h:'#141414',s:'#c99a74',g:'#050505',c:'#1d1d26',w:'#e4e4e4',t:'#8a1424',k:'#0a0a0a'},
+};
+const BODY={
+ p:["...hhhh...","..hhhhhh..",".hhhhhhhh.",".hssssssh.",".hsessesh.",".hssssssh.",".hhsssshh.",".hbbbbbbh.","sbbbbbbbbs","sbBbbbbBbs","s.bbbbbb.s","..pppppp.."],
+ s:["...hhhh...","..hhhhhh..",".hhhhhhhh.",".hssssssh.",".hsessesh.",".hssssssh.",".hhsssshh.",".hddddddh.","sdddddddds","sdDddddDds","s.dddddd.s",".dddddddd."],
+ a:["...hhhh...","..hhhhhh..","..ssssss..","..gggggg..","..ssssss..","...ssss...",".cccwwccc.","ccccwtcccc","ccccttcccc","sccccccccs","s.cccccc.s","..cccccc.."],
+};
+const LEGS={
+ p:[["..pp..pp..","..pp..pp..","..kk..kk.."],["..pp..pp..","..kk..pp..","......kk.."],["..pp..pp..","..pp..kk..","..kk......"]],
+ s:[["..ss..ss..","..ss..ss..","..kk..kk.."],["..ss..ss..","..kk..ss..","......kk.."],["..ss..ss..","..ss..kk..","..kk......"]],
+ a:[["..cc..cc..","..cc..cc..","..kk..kk.."],["..cc..cc..","..kk..cc..","......kk.."],["..cc..cc..","..cc..kk..","..kk......"]],
+};
+function spr(c,rows,pal,x,y,flip){for(let r=0;r<rows.length;r++){const row=rows[r],n=row.length;for(let i=0;i<n;i++){const ch=row[flip?n-1-i:i];if(ch==='.')continue;c.fillStyle=pal[ch];c.fillRect(x+i,y+r,1,1);}}}
+
+/* item icons 8x8 */
+const ICONS={
+ key:{pal:{y:'#e2c14a',Y:'#a8862a'},r:["........",".yy.....","y..y....","y..yyyyy",".yy...yY",".......Y","........","........"]},
+ cup:{pal:{w:'#eef2f4',g:'#aab4ba'},r:["........","........","wwwwww..","w....ww.","w....w.w","wwwwwww.",".gggg...","........"]},
+ tea:{pal:{w:'#eef2f4',t:'#8a4a1e',g:'#aab4ba',v:'#cfd6da'},r:["..v.v...","...v....","wwwwww..","wttttww.","wttttw.w","wwwwwww.",".gggg...","........"]},
+ dtea:{pal:{w:'#eef2f4',t:'#6a3a5e',g:'#aab4ba',m:'#c06adc'},r:["..m..m..",".m.m....","wwwwww..","wttttww.","wttttw.w","wwwwwww.",".gggg...","........"]},
+ med:{pal:{o:'#e08a2a',w:'#f2f2f2',r:'#c43a3a'},r:["..wwww..","..wwww..",".oooooo.",".owwwwo.",".owrrwo.",".owwwwo.",".oooooo.","........"]},
+ core:{pal:{c:'#5ee6e0',C:'#2a9aa0',w:'#e8ffff',d:'#1a4a50'},r:["..dddd..",".dCccCd.","dCcwwcCd","dccwccCd","dCccccCd","dCCccCCd",".dCCCCd.","..dddd.."]},
+ phone:{pal:{k:'#1a1a22',s:'#5a8ad0',w:'#cfe0ff'},r:["..kkkk..","..ksssk.","..kswsk.","..ksssk.","..kswsk.","..ksssk.","..kkkk..","........"]},
+};
+const ICON_URL={};
+for(const k in ICONS){const c=document.createElement('canvas');c.width=8;c.height=8;spr(c.getContext('2d'),ICONS[k].r,ICONS[k].pal,0,0,false);ICON_URL[k]=c.toDataURL();}
+const ITEMS={
+ key:{n:T("Küçük anahtar","Small key"),d:T("Elbise dolabının anahtarı gibi duruyor.","Looks like the wardrobe key.")},
+ cup:{n:T("Boş fincan","Empty cup"),d:T("Temiz, boş bir çay fincanı.","A clean, empty tea cup.")},
+ tea:{n:T("Bir fincan çay","Cup of tea"),d:T("Sıcak, demli bir çay.","Hot, strong tea.")},
+ med:{n:T("Uyku ilacı","Sleeping pills"),d:T("Nehir'in uyku ilacı. ‘Güçlü etkilidir. Alkolle ya da sıcak içecekle hızla etki eder.’","Nehir's sleeping pills. ‘Strong. Acts fast in alcohol or hot drinks.’")},
+ dtea:{n:T("İlaçlı çay","Spiked tea"),d:T("Rengi biraz garip. Kokusu normal.","The color is a bit off. Smells normal.")},
+ core:{n:T("Kronos Çekirdeği","Kronos Core"),d:T("","")},
+ phone:{n:T("Vural'ın telefonu","Vural's phone"),d:T("","")},
+};
+
+/* ================= AUDIO ================= */
+let AC=null,master=null,drone=null,muted=false;
+function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=muted?0:.6;master.connect(AC.destination);
+ const g=AC.createGain();g.gain.value=.03;g.connect(master);const o1=AC.createOscillator();o1.type='sine';o1.frequency.value=55;const o2=AC.createOscillator();o2.type='triangle';o2.frequency.value=82.4;
+ const lfo=AC.createOscillator();lfo.frequency.value=.15;const lg=AC.createGain();lg.gain.value=.015;lfo.connect(lg);lg.connect(g.gain);o1.connect(g);o2.connect(g);o1.start();o2.start();lfo.start();drone={g,o1,o2};}catch(e){AC=null;}}
+function tone(f,d,type,vol,when,slide){if(!AC)return;const t=AC.currentTime+(when||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);g.gain.setValueAtTime(vol||.2,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05);}
+const sfx={
+ bell(){tone(880,1.2,'sine',.25);tone(660,1.6,'sine',.25,.45);},
+ click(){tone(620,.05,'square',.04);},
+ item(){tone(523,.12,'triangle',.15);tone(784,.2,'triangle',.15,.1);},
+ reset(){tone(1400,1.8,'sawtooth',.1,0,40);tone(320,1.8,'sine',.2,0,30);},
+ bad(){tone(140,.5,'sawtooth',.15,0,70);},
+ good(){[523,659,784,1047].forEach((f,i)=>tone(f,.6,'triangle',.12,i*.15));},
+ tick(){tone(1900,.03,'square',.03);},
+ knock(){[0,.2,.4].forEach(w=>tone(95,.12,'square',.25,w));},
+ crash(){tone(90,.7,'sawtooth',.35,0,30);tone(200,.3,'square',.2,0,50);},
+ sleep(){tone(400,1.2,'sine',.15,0,120);},
+};
+
+/* ================= STATE ================= */
+let st=null,player,selin,agent,started=false,fast=false,dlgOpen=false,ovOpen=false,marker=null;
+const keys={};let pface=[0,-1];
+function mkChar(x,y,kind,spd){return{x,y,path:[],kind,anim:0,face:1,onArrive:null,asleep:false,spd}}
+function newLoop(){
+ st={t:0,inv:[],sel:null,closetOpen:false,coreInCloset:true,drawerTaken:false,medTaken:false,bell:false,agent:'out',agentT:null,
+  predicted:false,believes:false,hide:false,calibrated:false,phoneTaken:false,doorBroken:false,agentCore:false,ended:false,ev:{},lastTick:0};
+ fast=false;player=mkChar(16,11,'p',4.6);selin=mkChar(16,2,'s',3.2);agent=mkChar(16,11,'a',3.0);
+ pface=[0,-1];marker=null;closeDlg();renderInv();hud();
+}
+const has=id=>st.inv.includes(id);
+function add(id){if(!has(id))st.inv.push(id);sfx.item();toast(T(UI.took.tr+ITEMS[id].n.tr,UI.took.en+ITEMS[id].n.en),2200);renderInv();}
+function removeItem(id){st.inv=st.inv.filter(i=>i!==id);if(st.sel===id)st.sel=null;renderInv();}
+
+function walkTo(c,gx,gy,cb){const p=bfs(Math.round(c.x),Math.round(c.y),(x,y)=>x===gx&&y===gy);if(!p)return false;c.path=p;c.onArrive=cb||null;if(!p.length&&cb){c.onArrive=null;cb();}return true;}
+function stepChar(c,dt){if(!c.path.length)return;const [nx,ny]=c.path[0],dx=nx-c.x,dy=ny-c.y,d=Math.hypot(dx,dy),s=c.spd*dt;
+ if(Math.abs(dx)>.01)c.face=dx>0?1:-1;c.anim+=dt*8;
+ if(d<=s){c.x=nx;c.y=ny;c.path.shift();if(!c.path.length&&c.onArrive){const f=c.onArrive;c.onArrive=null;f();}}else{c.x+=dx/d*s;c.y+=dy/d*s;}}
+const rx=c=>Math.round(c.x),ry=c=>Math.round(c.y);
+
+/* ================= UI: DIALOG / TOAST / OVERLAY ================= */
+function dlg(name,text,choices){
+ dlgOpen=true;$('#tip').classList.add('hidden');$('#dlg').classList.remove('hidden');
+ const nm=$('#dlgName');nm.textContent=name?L(name):'';nm.style.display=name?'':'none';
+ $('#dlgText').textContent=L(text);
+ const ch=$('#dlgCh');ch.innerHTML='';
+ if(!choices||!choices.length)choices=[{t:UI.cont}];
+ choices.forEach((c,i)=>{const b=document.createElement('button');b.textContent=(choices.length>1?(i+1)+'. ':'')+L(c.t);b.onclick=e=>{e.stopPropagation();sfx.click();closeDlg();c.f&&c.f();};ch.appendChild(b);});
+}
+function closeDlg(){dlgOpen=false;$('#dlg').classList.add('hidden');}
+function seq(name,pages,end){const go=i=>{if(i>=pages.length){end&&end();return;}dlg(name,pages[i],[{t:UI.cont,f:()=>go(i+1)}]);};go(0);}
+function toast(text,ms){ms=ms||3400;const tb=$('#toasts');if(tb.lastChild&&tb.lastChild.textContent===L(text)&&!tb.lastChild.classList.contains('out'))return;const d=document.createElement('div');d.className='toast';d.textContent=L(text);$('#toasts').appendChild(d);
+ const all=$('#toasts').children;if(all.length>4)all[0].remove();setTimeout(()=>d.classList.add('out'),ms);setTimeout(()=>d.remove(),ms+600);}
+function showOv(html){ovOpen=true;const o=$('#ov');o.innerHTML=html;o.classList.remove('hidden');}
+function hideOv(){ovOpen=false;$('#ov').classList.add('hidden');$('#ov').innerHTML='';}
+const paused=()=>dlgOpen||ovOpen||!started||(st&&st.ended);
+
+function renderInv(){
+ const box=$('#inv');box.innerHTML='';
+ const n=Math.max(6,st?st.inv.length:0);
+ for(let i=0;i<n;i++){const id=st&&st.inv[i];const d=document.createElement('div');d.className='slot'+(id?'':' empty')+(id&&st.sel===id?' sel':'');
+  if(id){const im=document.createElement('img');im.src=ICON_URL[id];d.appendChild(im);d.title=L(ITEMS[id].n);d.onclick=()=>clickItem(id);}
+  box.appendChild(d);}
+ $('#invLabel').textContent=st&&st.sel?L(UI.using)+L(ITEMS[st.sel].n)+' …':'';
+}
+function clickItem(id){
+ if(paused())return;audio();sfx.click();
+ if(st.sel===id){st.sel=null;renderInv();inspect(id);return;}
+ if(st.sel){const a=st.sel;useOn(a,id);return;}
+ st.sel=id;renderInv();
+}
+function hud(){
+ if(!st)return;const t=Math.min(480,st.t),m=Math.floor(t/60),s=Math.floor(t%60);
+ const c=$('#clock');c.textContent='20:0'+m+':'+(s<10?'0':'')+s;
+ c.className=st.calibrated?'calm':(t>=420?'late':'');
+ $('#loopN').textContent=L(UI.loop)+' '+(mem.loops+1);
+ $('#bMem').textContent=L(UI.mem);$('#bLang').textContent=LANG==='tr'?'EN':'TR';
+ $('#bFast').classList.toggle('on',fast);$('#bSnd').textContent=muted?'♪ ✕':'♪';
+}
+
+/* ================= TIMELINE ================= */
+function once(k,cond,fn){if(!st.ev[k]&&cond){st.ev[k]=1;fn();}}
+function timeline(){
+ const t=st.t;
+ once('selin1',t>=180,()=>{if(!st.hide)walkTo(selin,7,10);});
+ once('bell',t>=300,onBell);
+ once('knock',t>=335&&st.agent==='out',()=>{sfx.knock();toast(T("Vural (dışarıdan): ‘Kronos Güvenlik! Kapıyı açın!’","Vural (outside): ‘Kronos Security! Open the door!’"));});
+ once('break',t>=360&&st.agent==='out',()=>{st.doorBroken=true;sfx.crash();agentEnter(T("KAPI KIRILDI! Vural: ‘Kimse kıpırdamasın.’","THE DOOR BURSTS OPEN! Vural: ‘Nobody move.’"));});
+ once('hunt',st.agentT!=null&&t>=st.agentT+55&&st.agent==='in',()=>{toast(T("Vural yatak odasına yöneliyor…","Vural heads for the bedroom…"));walkTo(agent,6,2,agentAtCloset);});
+ once('hum',t>=440&&!st.calibrated&&!st.agentCore,()=>toast(T("Yatak odasından tiz bir uğultu yükseliyor…","A shrill hum rises from the bedroom…")));
+ once('hum2',t>=440&&!st.calibrated&&(has('core')||st.agentCore),()=>toast(T("Çekirdek ısınıyor. Ekranı kırmızıya döndü.","The core is heating up. Its display turns red.")));
+ if(t>=460&&!st.calibrated&&Math.floor(t)!==st.lastTick){st.lastTick=Math.floor(t);sfx.tick();}
+ if(t>=480){st.t=480;if(st.calibrated)finishCalibrated();else loopReset('time');}
+}
+function onBell(){
+ st.bell=true;know('bell');sfx.bell();toast(T("DING-DONG! Saat 20:05. Kapı çalıyor.","DING-DONG! 8:05 PM. The doorbell rings."),4000);
+ if(st.predicted&&!st.believes){st.believes=true;toast(T("Nehir bembeyaz kesiliyor: ‘Haklıydın… Seninle konuşmam gerek.’","Nehir goes pale: ‘You were right… We need to talk.’"),5000);}
+ if(st.believes)hideNehir();
+}
+function hideNehir(){if(st.hide)return;st.hide=true;walkTo(selin,3,3);}
+function agentEnter(msg){st.agent='in';st.agentT=st.t;agent.x=16;agent.y=11;agent.path=[];toast(msg,4200);walkTo(agent,9,8);}
+function agentAtCloset(){
+ if(st.agent!=='in')return;
+ if(st.closetOpen&&st.coreInCloset){st.coreInCloset=false;st.agentCore=true;toast(T("Vural çekirdeği buldu!","Vural found the core!"));}
+ else if(has('core'))toast(T("Vural: ‘Sende olduğunu biliyorum. Ver onu.’","Vural: ‘I know you have it. Hand it over.’"));
+ else if(!st.closetOpen)toast(T("Vural kilitli dolabı zorluyor…","Vural is forcing the locked wardrobe…"));
+}
+function sleepAgent(){agent.path=[];agent.onArrive=null;agent.asleep=true;st.agent='asleep';sfx.sleep();
+ toast(T("Vural esniyor… gözleri kapanıyor… ve yere yığılıyor.","Vural yawns… his eyes close… and he slumps to the floor."),4500);}
+
+function loopReset(reason){
+ if(st.ended)return;st.ended=true;closeDlg();sfx.reset();
+ const f=$('#flash');f.className='';f.textContent='20:08 ◂◂ 20:00';void f.offsetWidth;f.className='go';
+ setTimeout(()=>{
+  mem.loops++;save();const first=!K('loop');know('loop');newLoop();
+  let msg;
+  if(reason==='door')msg=T("Kapıdan çıktın… ve bir anda yine içerdesin. Saat 20:00.","You step out the door… and suddenly you're back inside. 8:00 PM.");
+  else if(reason==='wrong')msg=T("Yanlış kod. Çekirdek çığlık atar gibi parladı… Saat yine 20:00.","Wrong code. The core flared like a scream… It's 8:00 PM again.");
+  else if(first)msg=T("Kör edici beyaz bir ışık…\n\nVe yine kapının önündesin. Saat 20:00. Az önce olan her şeyi hatırlıyorsun.\n\nNehir hiçbir şey hatırlamıyor.","A blinding white light…\n\nAnd you're back at the front door. 8:00 PM. You remember everything that just happened.\n\nNehir remembers nothing.");
+  else msg=T("Döngü "+(mem.loops+1)+". Saat yine 20:00.","Loop "+(mem.loops+1)+". It's 8:00 PM again.");
+  dlg(null,msg);
+ },1700);
+}
+function finishCalibrated(){
+ if(st.ended)return;st.ended=true;closeDlg();
+ const f=$('#flash');f.className='';f.textContent='20:08';void f.offsetWidth;f.className='go cyan';
+ let id='caught';if(st.agent==='asleep')id=(has('phone')&&has('core'))?'dawn':'escape';
+ setTimeout(()=>ending(id),1500);
+}
+function ending(id){
+ st.ended=true;closeDlg();mem.endings[id]=1;save();if(id==='dawn')sfx.good();else sfx.bad();
+ const n=Object.keys(mem.endings).length;
+ showOv(`<div class="panel end"><p class="small">${L(T("SON","ENDING"))} ${n}/4</p><h2>${L(ENDS[id].t)}</h2><p style="white-space:pre-wrap">${L(ENDS[id].x)}</p>
+ <p class="small">${L(UI.endings)}: ${Object.keys(ENDS).map(k=>mem.endings[k]?L(ENDS[k].t):'???').join(' · ')}</p>
+ ${id!=='dawn'?`<p class="small">${L(T("Belki başka bir yol vardır…","Maybe there's another way…"))}</p>`:''}
+ <button class="pri" id="eBack">${L(UI.resume)}</button><button id="eTitle">${L(T("Ana menü","Main menu"))}</button></div>`);
+ $('#eBack').onclick=()=>{hideOv();mem.loops++;save();newLoop();};
+ $('#eTitle').onclick=()=>{hideOv();started=false;titleScreen();};
+}
+
+/* ================= INTERACTIONS ================= */
+const say=(t,name)=>dlg(name||null,t);
+function act(id){
+ switch(id){
+ case 'bed':return say(T("Yatağınız. Şimdi uyumanın sırası değil.","Your bed. Now's not the time to sleep."));
+ case 'nightstand':return say(T("Nehir'in el yazısıyla bir not:\n‘Kod iki parça. Biri bende, biri onlarda.’","A note in Nehir's handwriting:\n‘The code has two parts. One is with me, one is with them.’"));
+ case 'closet':return actCloset();
+ case 'tub':return say(T("Küvet. Musluk damlıyor… tık… tık… tık…","The bathtub. The tap drips… tick… tick… tick…"));
+ case 'cabinet':
+  if(!st.medTaken)return dlg(null,T("Ecza dolabı. Nehir'in uyku ilaçları burada. ‘Güçlü etkilidir.’","The medicine cabinet. Nehir's sleeping pills are here. ‘Strong.’"),[{t:T("İlaçları al.","Take the pills."),f:()=>{st.medTaken=true;add('med');}},{t:UI.leave}]);
+  return say(T("Aynada yorgun bir yüz. Gözlerinin altı mor.","A tired face in the mirror. Dark circles under the eyes."));
+ case 'toilet':return say(T("Hayır. Zaman daralıyor.","No. Time is running out."));
+ case 'cupboard':
+  if(!has('cup')&&!has('tea')&&!has('dtea'))return dlg(null,T("Fincanlar ve tabaklar.","Cups and plates."),[{t:T("Bir fincan al.","Take a cup."),f:()=>add('cup')},{t:UI.leave}]);
+  return say(T("Fincanlar ve tabaklar.","Cups and plates."));
+ case 'kettle':
+  if(has('cup'))return dlg(null,T("Su ısıtıcısı. Su yeni kaynamış.","The kettle. The water has just boiled."),[{t:T("Fincana çay koy.","Pour a cup of tea."),f:()=>{removeItem('cup');add('tea');}},{t:UI.leave}]);
+  return say(T("Su ısıtıcısı. Su yeni kaynamış. Bir fincan lazım.","The kettle. The water has just boiled. You need a cup."));
+ case 'stove':return say(T("Tencerede mercimek çorbası kaynıyor. Nehir'in en iyi yemeği.","Lentil soup simmers in the pot. Nehir's best dish."));
+ case 'drawer':
+  if(!st.drawerTaken)return dlg(null,T("Çatal bıçak… ve küçük bir anahtar.","Cutlery… and a small key."),[{t:T("Anahtarı al.","Take the key."),f:()=>{st.drawerTaken=true;add('key');know('key');}},{t:UI.leave}]);
+  return say(T("Çatal bıçak.","Cutlery."));
+ case 'fridge':return say(T("Buzdolabında üstünde ‘İyi ki doğdun Beste’ yazan bir pasta var. Yarın senin doğum günün.","There's a cake in the fridge: ‘Happy Birthday Beste’. Tomorrow is your birthday."));
+ case 'table':return say(T("İki kişilik sofra kurulmuş. Mumlar yanıyor.","The table is set for two. Candles are lit."));
+ case 'painting':return say(T("Bir tablo: kendi kuyruğunu ısıran bir yılan. Ouroboros.","A painting: a snake eating its own tail. Ouroboros."));
+ case 'clock':{const t=Math.min(480,st.t),m=Math.floor(t/60);return say(T("Duvar saati. 20:0"+m+". Tik tak.","The wall clock. 8:0"+m+" PM. Tick tock."));}
+ case 'tv':know('kronos');return say(T("Haberler: ‘…Kronos Laboratuvarları yarın merakla beklenen Proje SİS'i tanıtacak. Şirket, projenin dünyayı değiştireceğini söylüyor…’","News: ‘…Kronos Labs will unveil its long-awaited Project MIST tomorrow. The company says it will change the world…’"));
+ case 'shelf':return say(T("Bir kitap: ‘Zaman Döngüleri ve Çapa Teorisi’ — Dr. Nehir Er.\nAltı çizili satır: ‘Döngüyü yalnızca çapa hatırlar.’","A book: ‘Time Loops and Anchor Theory’ — Dr. Nehir Er.\nUnderlined: ‘Only the anchor remembers the loop.’"));
+ case 'ctable':know('kronos');return say(T("Sehpada bir dergi. Kapakta Kronos logosu: ‘Zamanı yöneten şirket.’","A magazine on the coffee table. Kronos logo on the cover: ‘The company that rules time.’"));
+ case 'sofa':return say(T("Kanepe. Oturup her şeyin bitmesini beklemek istiyorsun.","The sofa. You want to sit down and wait for all of this to end."));
+ case 'desk':return openLaptop();
+ case 'plant':return say(T("Nehir'in fesleğeni. Sulamayı yine unutmuşsun.","Nehir's basil. You forgot to water it again."));
+ case 'coat':know('kronos');return say(T("Nehir'in ceketi. Cebinde bir giriş kartı: ‘KRONOS LAB — Dr. Nehir Er, Kıdemli Fizikçi’.","Nehir's coat. An access card in the pocket: ‘KRONOS LAB — Dr. Nehir Er, Senior Physicist’."));
+ case 'shoe':return say(T("Bir fotoğraf: Nehir'le ikiniz, Fas'ta, Atlas Dağları'nda. İlk yolculuğunuz.","A photo: you and Nehir in Morocco, in the Atlas Mountains. Your first trip together."));
+ case 'door':return actDoor();
+ }
+}
+function actCloset(){
+ if(!st.closetOpen){if(has('key'))return openCloset();return say(T("Dolap kilitli. İçeriden alçak, metalik bir uğultu geliyor…","The wardrobe is locked. A low, metallic hum comes from inside…"));}
+ if(st.coreInCloset)return coreView();
+ say(T("Dolap boş.","The wardrobe is empty."));
+}
+function openCloset(){st.closetOpen=true;removeItem('key');sfx.click();coreView();}
+function coreView(){know('core');dlg(null,T("Bir çantanın içinde metal bir küre parlıyor. Yüzeyindeki küçük ekran geri sayıyor: 20:08.","Inside a bag, a metal sphere glows. A tiny display on its surface counts down to 8:08."),
+ [{t:T("Küreyi al.","Take the sphere."),f:()=>{st.coreInCloset=false;add('core');}},{t:UI.leave}]);}
+function actDoor(){
+ if(st.agent==='out'){
+  const ch=[];
+  if(st.bell){ch.push({t:T("Kapıyı aç.","Open the door."),f:()=>agentEnter(T("Vural: ‘İyi akşamlar. Kronos Güvenlik. Dr. Nehir Er'le görüşmem gerek.’","Vural: ‘Good evening. Kronos Security. I need to speak with Dr. Nehir Er.’"))});
+   ch.push({t:T("Gözetleme deliğinden bak.","Look through the peephole."),f:()=>say(T("Siyah takımlı, iri bir adam. Yakasında Kronos rozeti. Sabırsızca bekliyor.","A big man in a black suit, a Kronos pin on his lapel. He's waiting impatiently."))});}
+  ch.push({t:T("Dışarı çık.","Go outside."),f:()=>loopReset('door')});ch.push({t:UI.leave});
+  return dlg(null,st.bell?T("Biri kapıda.","Someone is at the door."):T("Dış kapı.","The front door."),ch);
+ }
+ if(st.agent==='asleep')return say(T("Nehir'i burada bırakıp gidemem.","I can't leave Nehir here."),N.arda);
+ say(T("Vural kapıdan gözünü ayırmıyor.","Vural keeps an eye on the door."));
+}
+const STORY=[
+ T("Kronos'ta yıllardır bir zaman çekirdeği üzerinde çalışıyorum. Temiz enerji için olduğunu sanıyordum.","I've spent years at Kronos working on a time core. I thought it was for clean energy."),
+ T("Ama yönetimin planı başkaymış: Proje SİS. Olayları geri sarıp silebilen bir silah. İstedikleri her şeyi… hiç olmamış gibi yapabilecekler.","But the board had other plans: Project MIST. A weapon that can rewind and erase events. Anything they want… as if it never happened."),
+ T("Çekirdeği çaldım. Peşime düşeceklerini biliyordum, o yüzden onu bir döngüye ayarladım: 20:00'dan 20:08'e.","I stole the core. I knew they'd come for me, so I set it to loop: 8:00 to 8:08."),
+ T("Döngüyü yalnızca çapa hatırlar… ve çapa olarak seni seçtim, Beste. Bunu tek başıma yapamazdım.","Only the anchor remembers the loop… and I chose you as the anchor, Beste. I couldn't do this alone."),
+];
+function talkNehir(){
+ const ch=[],agentIn=st.agent==='in';
+ if(!st.believes){
+  ch.push({t:T("Günün nasıl geçti?","How was your day?"),f:()=>say(agentIn?T("…Şimdi değil, Beste.","…Not now, Beste."):T("Uzun. Laboratuvarda… neyse. Sonra anlatırım. Yemek az sonra hazır.","Long. At the lab… never mind. I'll tell you later. Dinner's almost ready."),N.selin)});
+  if(K('loop'))ch.push({t:T("Bu akşamı daha önce yaşadım.","I've lived this evening before."),f:()=>say(T("Déjà vu mu? Çok yorgunsun. Otur biraz.","Déjà vu? You're exhausted. Sit down for a bit."),N.selin)});
+  if(K('core'))ch.push({t:T("Dolaptaki o metal küre ne?","What's that metal sphere in the wardrobe?"),f:()=>say(T("Onu… görmemen gerekiyordu. Lütfen şimdi sorma.","You… weren't supposed to see that. Please, don't ask now."),N.selin)});
+  if(K('bell')&&!st.bell&&!st.predicted)ch.push({t:T("Saat tam 20:05'te kapı çalacak.","At exactly 8:05, the doorbell will ring."),f:()=>{st.predicted=true;say(T("Ne? Kim gelecek ki?… Peki. Eğer kapı gerçekten o saatte çalarsa… sana her şeyi anlatırım.","What? Who would come?… Fine. If the doorbell really rings at that time… I'll tell you everything."),N.selin);}});
+  if(K('story'))ch.push({t:T("Çekirdeği Kronos'tan aldığını biliyorum. Proje SİS'i de.","I know you took the core from Kronos. And about Project MIST."),f:()=>{st.believes=true;dlg(N.selin,T("Bunu sana hiç söylemedim… Demek döngü çalışıyor. Seni çapa seçmekle doğru yapmışım.\n\nNe yapmamız gerek?","I never told you that… So the loop works. I was right to make you the anchor.\n\nWhat do we do?"),[{t:UI.cont,f:()=>{if(st.bell)hideNehir();}}]);}});
+ }else{
+  ch.push({t:T("Her şeyi anlat.","Tell me everything."),f:()=>seq(N.selin,STORY,()=>{know('kronos');know('story');know('anchor');})});
+  ch.push({t:T("Dolabın anahtarı nerede?","Where's the wardrobe key?"),f:()=>{know('key');say(T("Mutfak çekmecesinde.","In the kitchen drawer."),N.selin);}});
+  ch.push({t:T("Çekirdeği nasıl durdururum?","How do I stop the core?"),f:()=>{know('codehint');say(T("Dört haneli bir kararlılık kodu gerekiyor. İlk yarısı laptopumdaki notlarda. İkinci yarısı Kronos güvenlik şefinin kimlik kartında yazılı.","It needs a four-digit stability code. The first half is in the notes on my laptop. The second half is printed on the Kronos security chief's ID card."),N.selin);}});
+  ch.push({t:T("Laptopunun şifresi ne?","What's your laptop password?"),f:()=>{know('pass');say(T("ATLAS. Fas'taki o ilk yolculuğumuz… hatırla.","ATLAS. Our first trip, in Morocco… remember."),N.selin);}});
+  if(K('truth'))ch.push({t:T("Vural'ın telefonunda ‘tanık bırakma’ yazıyor.","Vural's phone says ‘leave no witnesses’."),f:()=>say(T("O zaman o telefon bizim kanıtımız. Çekirdek ve telefon bizdeyse, herkes gerçeği öğrenir.","Then that phone is our proof. If we have both the core and the phone, everyone will learn the truth."),N.selin)});
+  if(!st.hide)ch.push({t:T("Yatak odasına saklan.","Hide in the bedroom."),f:()=>{hideNehir();say(T("Tamam. Dikkatli ol.","Okay. Be careful."),N.selin);}});
+ }
+ ch.push({t:UI.leave});
+ const open=st.believes?T("Seni dinliyorum, Beste.","I'm listening, Beste."):(agentIn?T("Nehir fısıldıyor: ‘Ona hiçbir şey söyleme.’","Nehir whispers: ‘Don't tell him anything.’"):(st.t<180?T("Hoş geldin! Mercimek çorbası yaptım.","Welcome home! I made lentil soup."):T("Beste? Bir şey mi oldu? Yüzün bembeyaz.","Beste? What's wrong? You look pale.")));
+ dlg(N.selin,open,ch);
+}
+function offerTea(){const drug=has('dtea');removeItem(drug?'dtea':'tea');know('tea');
+ dlg(N.agent,T("…Neden olmasın. Uzun bir gece olacak.","…Why not. It's going to be a long night."),[{t:UI.cont,f:()=>{if(drug)sleepAgent();else toast(T("Vural çayı içiyor. Hiçbir şey olmuyor.","Vural drinks the tea. Nothing happens."));}}]);}
+function confirmSurrender(){dlg(null,T("Çekirdeği gerçekten Vural'a vermek istiyor musun?","Do you really want to give Vural the core?"),[{t:T("Evet, ver.","Yes, give it."),f:()=>{removeItem('core');ending('surrender');}},{t:T("Hayır.","No.")}]);}
+function talkAgent(){
+ if(st.agent==='asleep'){
+  const ch=[{t:T("Kimlik kartına bak.","Check his ID card."),f:()=>{know('code2');say(T("KRONOS LABORATUVARLARI\nGüvenlik Şefi — T. Vural\nYetki kodu: 38","KRONOS LABS\nSecurity Chief — T. Vural\nClearance code: 38"));}}];
+  if(!st.phoneTaken)ch.push({t:T("Telefonunu al.","Take his phone."),f:()=>{st.phoneTaken=true;add('phone');}});
+  ch.push({t:UI.leave});
+  return dlg(null,T("Vural derin bir uykuda. Horluyor.","Vural is fast asleep, snoring."),ch);
+ }
+ const ch=[{t:T("Kimsiniz?","Who are you?"),f:()=>say(T("Vural. Kronos Laboratuvarları, güvenlik şefi. Eşiniz şirketten çok tehlikeli bir şey aldı. Onu geri alıp gideceğim. Kimse zarar görmesin.","Vural. Kronos Labs, chief of security. Your partner took something very dangerous from the company. I'll take it back and go. Nobody needs to get hurt."),N.agent)},
+  {t:T("Evimden çıkın!","Get out of my house!"),f:()=>say(T("Çekirdek olmadan hiçbir yere gitmiyorum.","I'm not leaving without the core."),N.agent)}];
+ if(has('tea')||has('dtea'))ch.push({t:T("Çay ister misiniz?","Would you like some tea?"),f:offerTea});
+ if(has('core'))ch.push({t:T("Çekirdeği ona ver.","Give him the core."),f:confirmSurrender});
+ ch.push({t:UI.leave});
+ dlg(N.agent,T("Ben sabırlı bir adamım. Ama sabrımın da bir sınırı var.","I'm a patient man. But my patience has limits."),ch);
+}
+function useOn(it,target){
+ st.sel=null;renderInv();
+ if(it==='cup'&&target==='kettle'){removeItem('cup');add('tea');return;}
+ if((it==='med'&&target==='tea')||(it==='tea'&&target==='med')){removeItem('med');removeItem('tea');add('dtea');return;}
+ if(it==='key'&&target==='closet'&&!st.closetOpen){openCloset();return;}
+ if((it==='tea'||it==='dtea')&&target==='agent'&&st.agent==='in'){offerTea();return;}
+ if(it==='core'&&target==='agent'&&st.agent==='in'){confirmSurrender();return;}
+ if(it==='dtea'&&target==='selin'){say(T("Bunu Nehir'e içiremem.","I can't give that to Nehir."),N.arda);return;}
+ if(it==='tea'&&target==='selin'){say(T("Sağ ol, sonra içerim.","Thanks, I'll have it later."),N.selin);return;}
+ if(it==='core'&&target==='selin'){say(st.believes?T("Onu sakla, Beste. Kimse görmesin.","Hide it, Beste. Nobody can see it."):T("Onu nereden… Lütfen geri koy!","Where did you… Please, put it back!"),N.selin);return;}
+ if(it==='core'&&target==='closet'&&st.closetOpen&&!st.coreInCloset){removeItem('core');st.coreInCloset=true;toast(T("Çekirdeği dolaba geri koydun.","You put the core back in the wardrobe."));return;}
+ toast(UI.useless,1800);
+}
+function inspect(id){
+ if(id==='core')return openKeypad();
+ if(id==='phone'){know('truth');return say(T("Yeni mesaj — YÖNETİM:\n‘Çekirdeği bu gece geri al. Proje SİS yarın sahnede. Tanık bırakma.’","New message — BOARD:\n‘Retrieve the core tonight. Project MIST goes on stage tomorrow. Leave no witnesses.’"));}
+ say(ITEMS[id].d);
+}
+
+/* ================= LAPTOP / KEYPAD / MEMORY ================= */
+function openLaptop(){
+ showOv(`<div class="panel laptop"><div class="lt-head">NEHIR-PC · KRONOS</div><p>${L(T("Şifre:","Password:"))}</p><input id="pw" maxlength="16" autocomplete="off" spellcheck="false"><p id="pwMsg" class="err"></p><button class="pri" id="pwOk">OK</button><button id="pwX">${L(UI.close)}</button></div>`);
+ const inp=$('#pw');setTimeout(()=>inp.focus(),30);
+ const go=()=>{const v=inp.value.trim().toLocaleUpperCase('tr').replace(/İ/g,'I');
+  if(v==='ATLAS'){sfx.good();know('pass');know('code1');know('codehint');know('anchor');
+   $('#ov').querySelector('.panel').innerHTML=`<div class="lt-head">NEHIR-PC · ${L(T("NOTLAR","NOTES"))}</div><div class="notes">${L(T(
+"KRONOS ÇEKİRDEĞİ — kişisel notlar\n\n• Prototip çalışıyor. Yönetim onu ‘Proje SİS’ adıyla bir silaha çevirecek.\n• Çekirdeği döngüye ayarladım: 20:00 → 20:08.\n• Çapa: Beste. Döngüyü yalnızca o hatırlayacak.\n• Kararlılık kodu, 1. yarı: 71\n• 2. yarı: Kronos güvenlik şefinin kimlik kartında.\n• Kod çekirdeğin üzerindeki tuş takımına girilir. YANLIŞ KOD = ANINDA SIFIRLAMA.\n\nBeste, eğer bunu okuyorsan beni bulmuşsun demektir. Özür dilerim. Sana güveniyorum.",
+"KRONOS CORE — personal notes\n\n• The prototype works. The board will turn it into a weapon called ‘Project MIST’.\n• I set the core to loop: 8:00 → 8:08.\n• Anchor: Beste. Only she will remember the loop.\n• Stability code, 1st half: 71\n• 2nd half: on the Kronos security chief's ID card.\n• The code goes into the keypad on the core. WRONG CODE = INSTANT RESET.\n\nBeste, if you're reading this, you found me. I'm sorry. I trust you."))}</div><button class="pri" id="pwX">${L(UI.close)}</button>`;
+   $('#pwX').onclick=hideOv;
+  }else{$('#pwMsg').textContent=L(T("Hatalı şifre. İpucu: ‘İlk yolculuğumuz’","Wrong password. Hint: ‘Our first trip’"));sfx.bad();inp.select();}};
+ $('#pwOk').onclick=go;$('#pwX').onclick=hideOv;inp.onkeydown=e=>{if(e.key==='Enter')go();if(e.key==='Escape')hideOv();e.stopPropagation();};
+}
+function openKeypad(){
+ if(st.calibrated)return say(T("Çekirdek sessiz. Ekranında yeşil bir yazı: KARARLI.","The core is silent. Its display reads, in green: STABLE."));
+ let code='';
+ const draw=()=>{$('#kd').textContent=code.padEnd(4,'_');};
+ showOv(`<div class="panel keypad"><div class="lt-head">KRONOS ${L(T("ÇEKİRDEĞİ","CORE"))}</div><p>${L(T("Kararlılık kodunu gir","Enter the stability code"))}</p><div class="kdisp" id="kd">____</div><div class="kgrid">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}<button data-k="del">⌫</button><button data-k="0">0</button><button data-k="ok" class="pri">OK</button></div><button id="kX">${L(UI.close)}</button></div>`);
+ $('#ov').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(b.dataset.k));
+ $('#kX').onclick=hideOv;
+ function press(k){sfx.click();if(k==='del')code=code.slice(0,-1);else if(k==='ok'){if(code.length<4)return;hideOv();
+   if(code==='7138'){st.calibrated=true;sfx.good();toast(T("Çekirdek sabitlendi. Uğultu kesildi. Döngü artık kırıldı — 20:08'den sonra geri dönüş yok.","The core is stable. The hum stops. The loop is broken — there's no going back after 8:08."),7000);hud();}
+   else loopReset('wrong');keypadPress=null;return;}
+  else if(code.length<4)code+=k;draw();}
+ keypadPress=press;
+}
+let keypadPress=null;
+function openMemory(){
+ const list=FACTS.filter(f=>K(f[0])).map(f=>`<li>${L(f[1])}</li>`).join('');
+ showOv(`<div class="panel"><h2>${L(UI.memTitle)}</h2><p class="small">${L(UI.loop)} ${mem.loops+1}</p><ul class="facts">${list||`<li>${L(UI.memEmpty)}</li>`}</ul>
+ <div class="hint">${L(UI.hint)}${L(nextHint())}</div>
+ <p class="small">${L(UI.endings)}: ${Object.keys(ENDS).map(k=>mem.endings[k]?L(ENDS[k].t):'???').join(' · ')}</p>
+ <button class="pri" id="mX">${L(UI.close)}</button></div>`);
+ $('#mX').onclick=hideOv;
+}
+
+/* ================= TITLE ================= */
+function titleScreen(){
+ started=false;hud();
+ const cont=mem.loops>0||Object.keys(mem.f).length>0;
+ showOv(`<div class="panel title"><h1>20:08</h1><div class="sub">${L(UI.sub)}</div>
+ <div class="lang"><button id="lTR" class="${LANG==='tr'?'on':''}">Türkçe</button><button id="lEN" class="${LANG==='en'?'on':''}">English</button></div>
+ ${cont?`<button class="pri" id="tCont">${L(UI.resume)}</button><button id="tNew">${L(UI.newGame)}</button>`:`<button class="pri" id="tNew">${L(UI.start)}</button>`}
+ <div class="how" style="white-space:pre-wrap">${L(UI.how)}</div><p class="small">${L(UI.credit)}</p></div>`);
+ $('#lTR').onclick=()=>{LANG='tr';save();titleScreen();};
+ $('#lEN').onclick=()=>{LANG='en';save();titleScreen();};
+ if(cont)$('#tCont').onclick=()=>{audio();hideOv();started=true;newLoop();dlg(null,T("Döngü "+(mem.loops+1)+". Saat 20:00. Her şeyi hatırlıyorsun.","Loop "+(mem.loops+1)+". 8:00 PM. You remember everything."));};
+ $('#tNew').onclick=()=>{
+  const begin=()=>{audio();mem={loops:0,f:{},endings:mem.endings||{},seen:{}};save();hideOv();started=true;newLoop();
+   seq(null,[T("Saat 20:00.\n\nUzun bir günün ardından eve döndün. Mutfaktan mercimek çorbası kokusu geliyor. Nehir seni bekliyor.","8:00 PM.\n\nYou're home after a long day. The smell of lentil soup drifts from the kitchen. Nehir is waiting for you."),
+    T("(İpucu: Ekranın sol üstündeki saati izle. Bir şeye tıklayarak yürü ve etkileşime gir.)","(Tip: Watch the clock in the top left. Click things to walk to them and interact.)")]);};
+  if(cont)showOv(`<div class="panel"><p>${L(UI.confirmNew)}</p><button class="pri" id="cY">${L(UI.yes)}</button><button id="cN">${L(UI.no)}</button></div>`),$('#cY').onclick=begin,$('#cN').onclick=titleScreen;
+  else begin();
+ };
+}
+
+/* ================= INPUT ================= */
+function toPix(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*VW,(e.clientY-r.top)/r.height*VH];}
+function visibleChars(){const a=[selin];if(st.agent!=='out')a.push(agent);return a;}
+function charAt(px,py){for(const c of visibleChars()){const cx=c.x*16+8;
+ if(c.asleep){if(Math.abs(px-cx)<10&&Math.abs(py-(c.y*16+8))<7)return c;}
+ else if(Math.abs(px-cx)<7&&py>c.y*16-5&&py<c.y*16+13)return c;}return null;}
+function objAt(tx,ty){return OBJS.find(o=>tx>=o.x&&tx<o.x+o.w&&ty>=o.y-(o.up||0)&&ty<o.y+o.h);}
+const adjObj=(o,x,y)=>{for(let yy=o.y;yy<o.y+o.h;yy++)for(let xx=o.x;xx<o.x+o.w;xx++)if(Math.abs(xx-x)+Math.abs(yy-y)===1)return true;return false;};
+function approachObj(o){
+ const p=bfs(rx(player),ry(player),(x,y)=>adjObj(o,x,y));
+ if(!p){toast(UI.cantReach,1500);return;}
+ const go=()=>{const cx=o.x+o.w/2-.5,cy=o.y+o.h/2-.5;pface=[Math.sign(Math.round(cx-player.x)),Math.sign(Math.round(cy-player.y))];if(cx!==player.x)player.face=cx>player.x?1:-1;doObj(o);};
+ player.path=p;player.onArrive=go;if(!p.length){player.onArrive=null;go();}
+}
+function approachChar(c,tries){
+ tries=tries||0;const gx=rx(c),gy=ry(c);
+ const near=()=>Math.hypot(c.x-player.x,c.y-player.y)<=1.6;
+ if(near()){doChar(c);return;}
+ const p=bfs(rx(player),ry(player),(x,y)=>Math.abs(x-gx)+Math.abs(y-gy)<=1&&!(x===gx&&y===gy&&!c.asleep));
+ if(!p){toast(UI.cantReach,1500);return;}
+ player.path=p;player.onArrive=()=>{if(near())doChar(c);else if(tries<3)approachChar(c,tries+1);};
+ if(!p.length){player.onArrive=null;doChar(c);}
+}
+function doObj(o){if(st.ended)return;if(st.sel)useOn(st.sel,o.id);else act(o.id);}
+function doChar(c){if(st.ended)return;player.face=c.x>player.x?1:-1;const id=c===selin?'selin':'agent';if(st.sel)useOn(st.sel,id);else if(id==='selin')talkNehir();else talkAgent();}
+cv.addEventListener('click',e=>{
+ if(!started||paused())return;audio();
+ const [px,py]=toPix(e),tx=px/16|0,ty=py/16|0;
+ const c=charAt(px,py);if(c){approachChar(c);return;}
+ const o=objAt(tx,ty);if(o){approachObj(o);return;}
+ if(walkable(tx,ty)){walkTo(player,tx,ty);marker={x:tx,y:ty,t:.6};}
+});
+cv.addEventListener('contextmenu',e=>{e.preventDefault();if(st&&st.sel){st.sel=null;renderInv();}});
+cv.addEventListener('mousemove',e=>{
+ const tip=$('#tip');if(!started||paused()){tip.classList.add('hidden');return;}
+ const [px,py]=toPix(e),c=charAt(px,py),o=c?null:objAt(px/16|0,py/16|0);
+ let name=null;if(c)name=c===selin?N.selin:N.agent;else if(o)name=o.n;
+ if(!name){tip.classList.add('hidden');return;}
+ const r=cv.getBoundingClientRect(),sr=$('#stage').getBoundingClientRect();
+ tip.textContent=(st.sel?L(ITEMS[st.sel].n)+L(UI.on):'')+L(name)+(c&&c.asleep?' (zZz)':'');
+ tip.style.left=(e.clientX-sr.left)+'px';tip.style.top=(e.clientY-sr.top)+'px';tip.classList.remove('hidden');
+});
+cv.addEventListener('mouseleave',()=>$('#tip').classList.add('hidden'));
+function interactKey(){
+ const px=rx(player),py=ry(player);
+ for(const c of visibleChars())if(Math.hypot(c.x-player.x,c.y-player.y)<=1.6){doChar(c);return;}
+ const f=objAt(px+pface[0],py+pface[1]);if(f){doObj(f);return;}
+ for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){const o=objAt(px+dx,py+dy);if(o&&adjObj(o,px,py)){doObj(o);return;}}
+}
+addEventListener('keydown',e=>{
+ if(e.target&&e.target.tagName==='INPUT')return;
+ const k=e.key.toLowerCase();
+ if(ovOpen){if(keypadPress&&$('#kd')){if(/^[0-9]$/.test(k))keypadPress(k);else if(k==='backspace')keypadPress('del');else if(k==='enter')keypadPress('ok');}
+  if(k==='escape'&&started&&!st.ended)hideOv();return;}
+ if(dlgOpen){const bs=$('#dlgCh').querySelectorAll('button');
+  if(/^[1-9]$/.test(k)&&bs[+k-1]){bs[+k-1].click();e.preventDefault();}
+  else if((k===' '||k==='enter')&&bs.length===1){bs[0].click();e.preventDefault();}
+  else if(k==='escape'&&bs.length>1)bs[bs.length-1].click();
+  return;}
+ if(!started)return;
+ if(k==='m'){audio();openMemory();return;}
+ if(k==='f'){fast=!fast;hud();return;}
+ if(k==='escape'){if(st.sel){st.sel=null;renderInv();}return;}
+ if(k==='e'||k===' '||k==='enter'){audio();interactKey();e.preventDefault();return;}
+ keys[k]=true;if(['arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
+$('#bMem').onclick=()=>{if(started&&!paused()){audio();openMemory();}};
+$('#bFast').onclick=()=>{fast=!fast;hud();};
+$('#bLang').onclick=()=>{LANG=LANG==='tr'?'en':'tr';save();hud();renderInv();};
+$('#bSnd').onclick=()=>{audio();muted=!muted;if(master)master.gain.value=muted?0:.6;hud();};
+
+/* ================= RENDER ================= */
+const R=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+const bg=document.createElement('canvas');bg.width=VW;bg.height=VH;
+function floorType(x,y){if(y>=1&&y<=5&&x>=9&&x<=12)return 'bath';if(y>=1&&y<=5&&x>=14&&x<=18)return 'kit';return 'wood';}
+function drawBg(){
+ const c=bg.getContext('2d');
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const px=x*16,py=y*16,ch=MAP[y][x];
+  if(ch==='#'||ch==='D'){
+   const below=y+1<H&&MAP[y+1][x]!=='#'&&MAP[y+1][x]!=='D';
+   if(below){R(c,px,py,16,5,'#201a2a');const wall=y===0&&x>=14?'#4b4a44':(y===0&&x>=9&&x<=12?'#3f5560':'#3b3252');R(c,px,py+5,16,11,wall);
+    for(let i=0;i<16;i+=4)R(c,px+i,py+5,1,11,'rgba(255,255,255,.04)');R(c,px,py+14,16,2,'#211b2d');}
+   else{R(c,px,py,16,16,'#17131e');}
+  }else{
+   const ft=floorType(x,y);
+   if(ft==='wood'){R(c,px,py,16,16,'#5e4128');for(let i=0;i<4;i++){R(c,px,py+i*4+3,16,1,'#4a321f');R(c,px+((x*7+y*3+i*5)%16),py+i*4,1,3,'#4a321f');}R(c,px,py,16,1,'rgba(255,255,255,.03)');}
+   else if(ft==='bath'){for(let i=0;i<2;i++)for(let j=0;j<2;j++)R(c,px+i*8,py+j*8,8,8,(i+j)%2?'#aeb8bd':'#c6ced2');}
+   else{for(let i=0;i<2;i++)for(let j=0;j<2;j++)R(c,px+i*8,py+j*8,8,8,(i+j)%2?'#bfb294':'#d6cbb0');}
+  }}
+ // rug
+ R(c,48,128,128,48,'#5a2434');R(c,51,131,122,42,'#7a3446');R(c,55,135,114,34,'#5a2434');
+ for(let i=0;i<7;i++){const cx=64+i*16;R(c,cx,150,4,4,'#c08a4a');R(c,cx+2,148,1,1,'#c08a4a');}
+ // windows on top wall
+ const win=(x)=>{const px=x*16;R(c,px+2,6,12,8,'#2a2f4a');R(c,px+3,7,10,6,'#0f1630');R(c,px+8,7,1,6,'#2a2f4a');R(c,px+10,8,2,2,'#e8e4c8');};
+ win(4);win(5);
+ // bath door frames / thresholds
+ [[4,5],[10,5],[15,5],[16,5]].forEach(([x,y])=>R(c,x*16,y*16+14,16,2,'#3a2a1a'));
+}
+function drawObj(o,T){
+ const c=ctx,ox=o.x*16,oy=o.y*16;
+ switch(o.id){
+ case 'bed':R(c,ox+1,oy-5,30,53,'#4a2f1c');R(c,ox+3,oy+2,26,44,'#d7dde6');R(c,ox+4,oy+3,11,7,'#f4f4f8');R(c,ox+17,oy+3,11,7,'#f4f4f8');R(c,ox+3,oy+15,26,31,'#41558f');R(c,ox+3,oy+15,26,3,'#5a6fb0');for(let i=0;i<4;i++)R(c,ox+6+i*6,oy+24,2,18,'#384a80');break;
+ case 'nightstand':R(c,ox+2,oy+1,12,13,'#6b4a2f');R(c,ox+2,oy+1,12,3,'#7d583a');R(c,ox+7,oy,2,3,'#555');R(c,ox+4,oy-6,8,6,'#e8d48a');R(c,ox+5,oy-6,6,1,'#f8eab0');break;
+ case 'closet':{R(c,ox+1,oy-12,30,27,'#5a3a22');R(c,ox+1,oy-12,30,3,'#70482a');
+  if(!st.closetOpen){R(c,ox+15,oy-9,2,23,'#3b2614');R(c,ox+12,oy,2,3,'#d4b060');R(c,ox+18,oy,2,3,'#d4b060');
+   if(st.coreInCloset){const a=.35+.25*Math.sin(T*4);R(c,ox+14,oy+13,4,2,`rgba(94,230,224,${a})`);}}
+  else{R(c,ox+3,oy-9,26,22,'#140d08');R(c,ox+5,oy+4,22,8,'#3a2a3a');
+   if(st.coreInCloset){const p=Math.sin(T*5)*.5+.5;R(c,ox+12,oy-4,8,8,'#2a9aa0');R(c,ox+13,oy-3,6,6,'#5ee6e0');R(c,ox+14,oy-2,2,2,'#e8ffff');R(c,ox+11,oy+1,10,1,`rgba(94,230,224,${.4+p*.4})`);}}
+  break;}
+ case 'tub':R(c,ox+1,oy-6,14,37,'#e6ecef');R(c,ox+3,oy-3,10,31,'#7fb5cf');R(c,ox+4,oy-2,3,12,'#a6d1e2');R(c,ox+7,oy-6,2,3,'#999');break;
+ case 'cabinet':R(c,ox+2,oy-13,12,10,'#d8dfe2');R(c,ox+3,oy-12,10,8,'#9fc3d1');R(c,ox+4,oy-11,2,5,'#cfe6ee');R(c,ox+2,oy,12,11,'#eef2f4');R(c,ox+4,oy+2,8,6,'#c5d3da');R(c,ox+7,oy-1,2,3,'#999');break;
+ case 'toilet':R(c,ox+4,oy-4,8,6,'#e8eef2');R(c,ox+3,oy+2,10,10,'#eef2f4');R(c,ox+5,oy+4,6,6,'#cdd8de');break;
+ case 'cupboard':case 'kettle':case 'stove':case 'drawer':{
+  R(c,ox+1,oy-15,14,8,'#8a6a4a');R(c,ox+7,oy-15,1,8,'#6a4a2a');
+  R(c,ox,oy-6,16,20,'#7b5a3c');R(c,ox,oy-6,16,6,'#c9bda4');R(c,ox,oy,16,1,'#5a3a22');
+  if(o.id==='cupboard'){R(c,ox+3,oy+3,10,9,'#6e4f33');R(c,ox+11,oy+7,1,2,'#d4b060');R(c,ox+3,oy-10,4,4,'#eef');R(c,ox+8,oy-10,4,4,'#eef');}
+  if(o.id==='kettle'){R(c,ox+4,oy-11,7,7,'#b8c0c8');R(c,ox+5,oy-12,5,1,'#8a929a');R(c,ox+11,oy-9,2,2,'#b8c0c8');R(c,ox+5,oy-10,2,3,'#dde4ea');if(Math.sin(T*3)>0)R(c,ox+12,oy-12,1,2,'rgba(255,255,255,.5)');}
+  if(o.id==='stove'){R(c,ox,oy-6,16,6,'#2e2e34');R(c,ox+3,oy-12,10,7,'#8e3b2a');R(c,ox+2,oy-12,12,2,'#a8503a');const s=(T*10|0)%3;R(c,ox+5+s,oy-15-s,1,2,'rgba(255,255,255,.45)');R(c,ox+9-s,oy-14,1,2,'rgba(255,255,255,.35)');R(c,ox+3,oy+3,10,4,'#222');}
+  if(o.id==='drawer'){R(c,ox+2,oy+2,12,4,'#6e4f33');R(c,ox+2,oy+8,12,4,'#6e4f33');R(c,ox+7,oy+3,2,1,'#d4b060');R(c,ox+7,oy+9,2,1,'#d4b060');}
+  break;}
+ case 'fridge':R(c,ox+1,oy-13,14,44,'#dfe5e8');R(c,ox+1,oy-13,14,2,'#f2f6f8');R(c,ox+1,oy+3,14,1,'#aab4ba');R(c,ox+12,oy-8,1,6,'#8a949a');R(c,ox+12,oy+7,1,8,'#8a949a');R(c,ox+4,oy-8,4,4,'#e0485a');break;
+ case 'table':R(c,ox+1,oy+1,30,13,'#7a5230');R(c,ox+1,oy+1,30,2,'#8e6440');R(c,ox+5,oy+5,6,5,'#eef');R(c,ox+20,oy+5,6,5,'#eef');R(c,ox+15,oy+3,2,4,'#f0e0c0');{const fl=Math.sin(T*9)>0?1:0;R(c,ox+15,oy+1-fl,2,2,'#ffcf5a');}break;
+ case 'painting':R(c,ox+2,oy+4,12,9,'#c8a050');R(c,ox+3,oy+5,10,7,'#1a2a20');R(c,ox+5,oy+7,6,3,'#4a8a5a');R(c,ox+6,oy+8,4,1,'#1a2a20');break;
+ case 'clock':{R(c,ox+3,oy+4,10,10,'#d8cfb8');R(c,ox+4,oy+5,8,8,'#f2ecdc');const cx=ox+8,cy=oy+9,t=Math.min(480,st.t);const am=(t/3600)*Math.PI*2*12/12*1-Math.PI/2+ (t/60)*Math.PI*2/60;const as=(t%60)/60*Math.PI*2-Math.PI/2;
+  c.fillStyle='#222';for(let i=0;i<3;i++)c.fillRect(Math.round(cx+Math.cos(am)*i),Math.round(cy+Math.sin(am)*i),1,1);c.fillStyle='#c33';for(let i=0;i<4;i++)c.fillRect(Math.round(cx+Math.cos(as)*i),Math.round(cy+Math.sin(as)*i),1,1);break;}
+ case 'tv':R(c,ox+2,oy+4,44,10,'#2a2230');R(c,ox+2,oy+4,44,2,'#3a3040');R(c,ox+8,oy-7,32,12,'#0b0f16');{const f=.5+.5*Math.sin(T*7)*Math.sin(T*2.3);R(c,ox+9,oy-6,30,10,`rgb(${30+f*30|0},${60+f*40|0},${110+f*60|0})`);R(c,ox+12,oy-4,10,2,'rgba(255,255,255,.5)');R(c,ox+12,oy,18,1,'rgba(255,255,255,.3)');}break;
+ case 'shelf':R(c,ox+1,oy-3,14,50,'#5a3a22');for(let s=0;s<4;s++){R(c,ox+2,oy+s*12-1,12,1,'#3a2614');const cols=['#a3344c','#3d72b8','#c8a050','#4a8a5a','#7a5aa0'];for(let b=0;b<5;b++)R(c,ox+2+b*2+(b>2?1:0),oy+s*12-9+(b%2),2,8-(b%2),cols[(b+s)%5]);}break;
+ case 'ctable':R(c,ox+2,oy+3,28,10,'#6e4a2e');R(c,ox+2,oy+3,28,2,'#82583a');R(c,ox+6,oy+5,8,6,'#d8d0e0');R(c,ox+7,oy+6,6,2,'#5ee6e0');R(c,ox+20,oy+5,4,4,'#eef');break;
+ case 'sofa':R(c,ox,oy-2,64,16,'#2f4f43');R(c,ox,oy+8,64,7,'#24403a');R(c,ox,oy-2,4,17,'#24403a');R(c,ox+60,oy-2,4,17,'#24403a');for(let i=0;i<3;i++)R(c,ox+5+i*18,oy,17,8,'#3a5e50');break;
+ case 'desk':R(c,ox+1,oy-4,30,17,'#6e4a2e');R(c,ox+1,oy-4,30,2,'#82583a');R(c,ox+9,oy-1,14,6,'#9aa3ad');R(c,ox+10,oy-9,12,8,'#2a3138');{const g=.6+.4*Math.sin(T*2);R(c,ox+11,oy-8,10,6,`rgba(94,230,224,${g*.7})`);}R(c,ox+3,oy-2,4,4,'#eef');break;
+ case 'plant':R(c,ox+4,oy+7,8,8,'#8a4a2a');R(c,ox+3,oy+6,10,2,'#a05a30');R(c,ox+5,oy,6,7,'#3f8a4a');R(c,ox+3,oy+2,4,4,'#4fa05a');R(c,ox+9,oy+1,4,5,'#4fa05a');R(c,ox+7,oy-3,3,4,'#5ab066');break;
+ case 'coat':R(c,ox+7,oy-10,2,25,'#3a2a1a');R(c,ox+4,oy+13,8,2,'#3a2a1a');R(c,ox+3,oy-7,10,13,'#7a2a2a');R(c,ox+4,oy-8,8,2,'#5a1a1a');break;
+ case 'shoe':R(c,ox+1,oy+2,14,12,'#5e4128');R(c,ox+1,oy+2,14,2,'#70502f');R(c,ox+4,oy-4,8,7,'#d4b060');R(c,ox+5,oy-3,6,5,'#6aa0c8');R(c,ox+5,oy,6,2,'#c89a60');break;
+ case 'door':if(st.doorBroken){R(c,ox+1,oy,14,16,'#070508');R(c,ox+12,oy+2,4,13,'#6a4424');}else{R(c,ox+1,oy,14,16,'#6a4424');R(c,ox+3,oy+2,10,5,'#5a3818');R(c,ox+3,oy+9,10,5,'#5a3818');R(c,ox+12,oy+8,2,2,'#d4b060');R(c,ox+7,oy+1,2,1,'#111');}break;
+ }
+}
+function drawChar(c,T){
+ const px=Math.round(c.x*16)+3,py=Math.round(c.y*16)-4;
+ if(c.asleep){ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(px-3,py+12,16,4);ctx.save();ctx.translate(px+5,py+10);ctx.rotate(-Math.PI/2);spr(ctx,BODY[c.kind],PAL[c.kind],-7,-5,false);spr(ctx,LEGS[c.kind][0],PAL[c.kind],-7,7,false);ctx.restore();
+  const z=(T*1.2)%1;ctx.globalAlpha=1-z;ctx.fillStyle='#cfe6ff';ctx.font='bold 7px monospace';ctx.fillText('z',px+10,py-z*8);ctx.globalAlpha=1;return;}
+ ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(px+1,py+14,8,2);ctx.fillRect(px,py+15,10,1);
+ const moving=c.path.length>0,f=moving?(Math.floor(c.anim)%2?1:2):0,bob=moving&&f===1?-1:0;
+ spr(ctx,BODY[c.kind],PAL[c.kind],px,py+bob,c.face<0);spr(ctx,LEGS[c.kind][f],PAL[c.kind],px,py+12+bob,c.face<0);
+ if(c.kind==='a'&&st.agent==='in'){/* badge glint */ctx.fillStyle='#d4b060';ctx.fillRect(px+(c.face<0?6:3),py+bob+7,1,1);}
+}
+const LIGHTS=[[56,18,44,.9],[256,36,60,.85],[168,40,40,.8],[80,52,56,.8],[120,150,96,.95],[272,150,52,.9],[160,100,70,.75],[200,110,40,.6]];
+const vign=(()=>{const c=document.createElement('canvas');c.width=VW;c.height=VH;const g=c.getContext('2d'),gr=g.createRadialGradient(VW/2,VH/2,VH*.35,VW/2,VH/2,VW*.62);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.55)');g.fillStyle=gr;g.fillRect(0,0,VW,VH);return c;})();
+function glow(x,y,r,col,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col.replace('A',a));g.addColorStop(1,col.replace('A',0));ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
+function draw(T){
+ ctx.drawImage(bg,0,0);
+ if(!st){return;}
+ const list=OBJS.map(o=>({b:(o.y+o.h)*16-(o.id==='sofa'?0:.5),f:()=>drawObj(o,T)}));
+ for(const c of [player,selin].concat(st.agent!=='out'?[agent]:[]))list.push({b:(c.y+1)*16+(c.asleep?-8:0),f:()=>drawChar(c,T)});
+ list.sort((a,b)=>a.b-b.b).forEach(d=>d.f());
+ if(marker){ctx.globalAlpha=Math.max(0,marker.t/.6);R(ctx,marker.x*16+6,marker.y*16+7,4,2,'#5ee6e0');R(ctx,marker.x*16+7,marker.y*16+6,2,4,'#5ee6e0');ctx.globalAlpha=1;}
+ // lighting
+ lx.globalCompositeOperation='source-over';lx.clearRect(0,0,VW,VH);lx.fillStyle='rgba(6,4,20,.58)';lx.fillRect(0,0,VW,VH);lx.globalCompositeOperation='destination-out';
+ const lights=LIGHTS.slice();
+ const corePos=has('core')?[player.x*16+8,player.y*16+4]:(st.agentCore?[agent.x*16+8,agent.y*16+4]:(st.coreInCloset?[112,14]:null));
+ if(corePos)lights.push([corePos[0],corePos[1],st.closetOpen||!st.coreInCloset?40:20,.8]);
+ for(const [x,y,r,a] of lights){const g=lx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');lx.fillStyle=g;lx.fillRect(x-r,y-r,r*2,r*2);}
+ ctx.drawImage(lc,0,0);
+ ctx.globalCompositeOperation='lighter';
+ glow(56,12,26,'rgba(255,200,110,A)',.18);glow(256,30,30,'rgba(255,190,120,A)',.12);
+ {const f=.5+.5*Math.sin(T*7)*Math.sin(T*2.3);glow(72,112,40,'rgba(80,140,255,A)',.10+f*.08);}
+ glow(200,108,22,'rgba(94,230,224,A)',.12);
+ if(corePos){const late=st.t>420&&!st.calibrated,col=st.calibrated?'rgba(140,255,160,A)':(late?'rgba(255,80,90,A)':'rgba(94,230,224,A)');glow(corePos[0],corePos[1],26+Math.sin(T*(late?12:4))*4,col,.25);}
+ ctx.globalCompositeOperation='source-over';
+ ctx.drawImage(vign,0,0);
+ if(st.t>420&&!st.calibrated){const k=(st.t-420)/60;ctx.fillStyle=`rgba(200,20,50,${(.05+.1*k)*(.6+.4*Math.sin(T*8))})`;ctx.fillRect(0,0,VW,VH);
+  if(st.t>470){const j=(Math.random()-.5)*2;ctx.drawImage(cv,j,0);}}
+ if(st.calibrated){ctx.fillStyle='rgba(120,255,200,.04)';ctx.fillRect(0,0,VW,VH);}
+}
+
+/* ================= LOOP ================= */
+function update(rdt){
+ const mul=fast?4:1;
+ st.t+=rdt*GPR*mul;
+ if(marker){marker.t-=rdt;if(marker.t<=0)marker=null;}
+ if(!player.path.length){
+  let dx=0,dy=0;
+  if(keys['arrowup']||keys['w'])dy=-1;else if(keys['arrowdown']||keys['s'])dy=1;else if(keys['arrowleft']||keys['a'])dx=-1;else if(keys['arrowright']||keys['d'])dx=1;
+  if(dx||dy){pface=[dx,dy];if(dx)player.face=dx;const nx=rx(player)+dx,ny=ry(player)+dy;if(walkable(nx,ny))player.path=[[nx,ny]];}
+ }
+ stepChar(player,rdt);stepChar(selin,rdt*mul);if(st.agent==='in')stepChar(agent,rdt*mul);
+ timeline();
+ if(drone&&AC){const late=st.t>400&&!st.calibrated?(st.t-400)/80:0;drone.o1.frequency.value=55+late*40;drone.g.gain.value=st.calibrated?.008:.03+late*.03;}
+ hud();
+}
+let last=performance.now();
+function frame(now){const rdt=Math.min(.05,(now-last)/1000);last=now;if(started&&st&&!paused())update(rdt);draw(now/1000);requestAnimationFrame(frame);}
+
+function fit(){
+ const availW=innerWidth-16,availH=innerHeight-80;let s=Math.min(availW/VW,availH/VH);if(s>=2)s=Math.floor(s*2)/2;s=Math.max(1,s);
+ cv.style.width=VW*s+'px';cv.style.height=VH*s+'px';
+ $('#stage').style.fontSize=Math.max(12,Math.min(16,s*5))+'px';
+}
+addEventListener('resize',fit);
+
+/* ================= BOOT ================= */
+load();drawBg();newLoop();fit();titleScreen();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
